@@ -1,4 +1,4 @@
-export const firebaseConfig = {
+export const firebase_config = {
   apiKey: "AIzaSyBXwvPHEp6vlKotcBNakBahW5MUyXq-6ww",
   authDomain: "material-monitoring-a005e.firebaseapp.com",
   projectId: "material-monitoring-a005e",
