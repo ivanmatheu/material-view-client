@@ -1,0 +1,1227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Material Stock Report | Tidy Data Dashboard</title>
+  
+  <!-- Export utilities for PDF and image downloads -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+  <style>
+    :root {
+      --page-bg: #f3f6fb;
+      --surface: #ffffff;
+      --ink: #16243a;
+      --muted: #718096;
+      --navy: #102544;
+      --blue: #2b6de9;
+      --blue-dark: #1d55c2;
+      --line: #e3e9f2;
+      --green: #16a578;
+      --amber: #df9b18;
+      --red: #dc5353;
+      --radius: 18px;
+      --shadow: 0 8px 24px rgba(21, 43, 77, .055);
+      --shadow-hover: 0 16px 34px rgba(21, 43, 77, .11);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    body {
+      background: var(--page-bg);
+      color: var(--ink);
+      padding: 30px 22px 48px;
+      max-width: 1400px;
+      margin: 0 auto;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select { font: inherit; }
+    button:focus-visible, input:focus-visible, select:focus-visible, .material-card:focus-visible {
+      outline: 3px solid rgba(43, 109, 233, .32);
+      outline-offset: 3px;
+    }
+
+    header {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      background: linear-gradient(118deg, #10213d 0%, #153761 66%, #2156a0 100%);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 24px;
+      padding: 27px 30px 30px;
+      margin-bottom: 24px;
+      box-shadow: 0 16px 36px rgba(16, 37, 68, .16);
+    }
+    header::before, header::after {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    header::before { width: 390px; height: 390px; right: -100px; top: -230px; border: 1px solid rgba(255,255,255,.14); box-shadow: 0 0 0 35px rgba(255,255,255,.025), 0 0 0 75px rgba(255,255,255,.025); }
+    header::after { width: 210px; height: 210px; right: 150px; bottom: -170px; background: rgba(93, 157, 255, .12); }
+    .header-topbar { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding-bottom: 20px; margin-bottom: 23px; border-bottom: 1px solid rgba(255,255,255,.15); }
+    .brand-logo { display: flex; align-items: center; gap: 10px; min-width: 0; color: #dce8f9; font-size: .72rem; font-weight: 750; letter-spacing: .095em; text-transform: uppercase; line-height: 1.5; }
+    .brand-icon { width: 34px; height: 34px; flex: 0 0 34px; background: linear-gradient(145deg, #69a5ff, #2b6de9); color: #fff; border: 1px solid rgba(255,255,255,.2); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: .95rem; font-weight: 850; box-shadow: 0 5px 14px rgba(0,0,0,.16); }
+    .status-badge { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; background: rgba(255,255,255,.09); color: #e4efff; padding: 8px 12px; border-radius: 999px; font-size: .7rem; font-weight: 650; border: 1px solid rgba(255,255,255,.16); }
+    .status-icon { font-size: .82rem; }
+    .header-main { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 22px; }
+    .header-eyebrow { color: #9fc5ff; text-transform: uppercase; font-weight: 800; letter-spacing: .16em; font-size: .68rem; margin-bottom: 9px; }
+    h1 { color: #fff; font-size: clamp(1.8rem, 3.4vw, 2.5rem); line-height: 1.12; font-weight: 800; letter-spacing: -.045em; margin-bottom: 9px; }
+    p.subtitle { color: #c2d3eb; font-size: .93rem; line-height: 1.6; font-weight: 400; max-width: 620px; }
+    .action-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn-export { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 17px; border-radius: 11px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.08); color: #f8fbff; font-size: .82rem; font-weight: 700; cursor: pointer; transition: transform .2s ease, background .2s ease, box-shadow .2s ease; }
+    .btn-export:hover { background: rgba(255,255,255,.16); transform: translateY(-1px); }
+    .btn-export.primary { background: #fff; color: #17488d; border-color: #fff; box-shadow: 0 5px 14px rgba(0,0,0,.12); }
+    .btn-export.primary:hover { background: #edf4ff; box-shadow: 0 8px 20px rgba(0,0,0,.15); }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 31px; }
+    .stat-card { position: relative; overflow: hidden; background: var(--surface); padding: 21px 24px 23px; border-radius: var(--radius); border: 1px solid var(--line); box-shadow: var(--shadow); min-height: 142px; }
+    .stat-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
+    .stat-icon { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 11px; background: #edf4ff; color: var(--blue); font-weight: 850; font-size: .75rem; }
+    .stat-caption { font-size: .65rem; color: #97a4b7; font-weight: 800; letter-spacing: .12em; }
+    .stat-card .val { font-size: 2rem; line-height: 1.1; font-weight: 850; color: var(--ink); letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+    .stat-card .lbl { font-size: .75rem; color: var(--muted); font-weight: 700; margin-top: 7px; letter-spacing: .025em; }
+    .stat-card::after { content: ""; position: absolute; width: 105px; height: 105px; border-radius: 50%; right: -42px; bottom: -54px; background: rgba(43,109,233,.055); }
+
+    .section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin: 0 2px 17px; }
+    .section-kicker { color: var(--blue); text-transform: uppercase; letter-spacing: .14em; font-size: .65rem; font-weight: 850; margin-bottom: 6px; }
+    .section-heading h2 { font-size: 1.35rem; line-height: 1.2; color: var(--ink); letter-spacing: -.03em; font-weight: 800; }
+    .section-heading p { color: var(--muted); font-size: .83rem; margin-top: 6px; line-height: 1.5; }
+    .results-pill { white-space: nowrap; background: #e9f1ff; border: 1px solid #d8e6ff; color: #2459ab; padding: 8px 12px; border-radius: 999px; font-size: .74rem; font-weight: 750; }
+
+    .controls { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+    .search-box, .filter-box { flex: 1; min-width: 240px; }
+    .search-box { position: relative; }
+    .search-box::before { content: "⌕"; position: absolute; left: 15px; top: 50%; transform: translateY(-54%); z-index: 1; color: #8090a6; font-size: 1.45rem; line-height: 1; pointer-events: none; }
+    input, select { width: 100%; min-height: 48px; padding: 12px 15px; border: 1px solid #dfe6f0; border-radius: 12px; font-size: .86rem; outline: none; background: #fff; color: var(--ink); box-shadow: 0 3px 10px rgba(21,43,77,.025); transition: border-color .2s, box-shadow .2s; }
+    input { padding-left: 42px; }
+    input::placeholder { color: #9aa6b6; }
+    input:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(43,109,233,.12); }
+
+    .materials-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .material-card { position: relative; min-width: 0; min-height: 192px; background: var(--surface); border-radius: 16px; padding: 20px; border: 1px solid var(--line); display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 4px 14px rgba(21,43,77,.035); transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease; }
+    .material-card.clickable { cursor: pointer; }
+    .material-card.clickable:hover { transform: translateY(-3px); box-shadow: var(--shadow-hover); border-color: #b7cef7; }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 9px; margin-bottom: 17px; }
+    .category-badge { display: inline-block; max-width: 75%; font-size: .62rem; line-height: 1.5; font-weight: 800; padding: 5px 9px; border-radius: 7px; background: #edf3fc; color: #48668e; text-transform: uppercase; letter-spacing: .055em; }
+    .click-badge { flex: 0 0 auto; white-space: nowrap; font-size: .72rem; font-weight: 800; color: var(--blue); display: inline-flex; align-items: center; gap: 4px; }
+    .item-title { overflow-wrap: anywhere; font-weight: 750; font-size: 1rem; line-height: 1.45; color: var(--ink); margin-bottom: 7px; letter-spacing: -.018em; }
+    .item-details { color: var(--muted); font-size: .8rem; line-height: 1.45; margin-bottom: 22px; font-variant-numeric: tabular-nums; }
+    .progress-container { margin-top: auto; }
+    .progress-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: .72rem; font-weight: 750; color: #718096; margin-bottom: 8px; }
+    .progress-header span:last-child { color: var(--ink); font-variant-numeric: tabular-nums; }
+    .progress-bar { height: 7px; background: #e8edf5; border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: 999px; transition: width .5s ease; }
+    .bg-green { background: linear-gradient(90deg, #18a979, #42c99b); }
+    .bg-blue { background: linear-gradient(90deg, #2768dc, #5c9aff); }
+    .bg-amber { background: linear-gradient(90deg, #d99112, #f2be4c); }
+    .bg-red { background: linear-gradient(90deg, #d84c55, #f17b79); }
+    .empty-state { grid-column: 1 / -1; text-align: center; padding: 46px 20px; border: 1px dashed #cbd7e7; border-radius: 16px; background: rgba(255,255,255,.7); color: var(--muted); }
+    .empty-state strong { display: block; color: var(--ink); font-size: .98rem; margin-bottom: 6px; }
+
+    .modal-overlay { position: fixed; inset: 0; background: rgba(9, 22, 42, .55); backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); display: flex; align-items: center; justify-content: center; z-index: 1000; opacity: 0; pointer-events: none; transition: opacity .22s ease; padding: 18px; }
+    .modal-overlay.active { opacity: 1; pointer-events: auto; }
+    .modal-card { background: #fff; width: 100%; max-width: 560px; max-height: min(88vh, 800px); display: flex; flex-direction: column; border-radius: 20px; box-shadow: 0 24px 70px rgba(0,0,0,.24); transform: scale(.97) translateY(8px); opacity: 0; transition: transform .22s ease, opacity .2s ease; overflow: hidden; border: 1px solid rgba(255,255,255,.75); }
+    .modal-overlay.active .modal-card { transform: scale(1) translateY(0); opacity: 1; }
+    .modal-header { flex: 0 0 auto; padding: 20px 22px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+    .modal-title { font-size: 1.05rem; line-height: 1.4; font-weight: 800; color: var(--ink); letter-spacing: -.018em; overflow-wrap: anywhere; }
+    .modal-subtitle { font-size: .77rem; color: var(--muted); margin-top: 5px; line-height: 1.5; }
+    .btn-close { flex: 0 0 auto; background: #f0f4f9; border: none; width: 32px; height: 32px; border-radius: 10px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #64748b; font-size: 1.3rem; transition: background .2s, color .2s; }
+    .btn-close:hover { background: #e2eaf5; color: var(--ink); }
+    .modal-body { padding: 20px 22px; overflow-y: auto; }
+    .detail-grid { display: flex; flex-direction: column; gap: 10px; }
+    .detail-box { background: #f8fafd; border: 1px solid #e5ebf4; border-radius: 13px; padding: 15px 16px; display: flex; justify-content: space-between; align-items: center; gap: 14px; transition: background .2s, border-color .2s, transform .2s; }
+    .detail-box.clickable-sub { cursor: pointer; }
+    .detail-box.clickable-sub:hover { background: #f0f6ff; border-color: #b8cef7; transform: translateX(2px); }
+    .detail-sy-title { font-weight: 750; font-size: .86rem; color: var(--ink); }
+    .detail-sy-sub { font-size: .72rem; color: var(--muted); margin-top: 4px; line-height: 1.45; }
+    .detail-metrics { text-align: right; flex: 0 0 auto; }
+    .detail-qty { font-weight: 800; color: var(--blue); font-size: .92rem; font-variant-numeric: tabular-nums; }
+    .detail-length { font-size: .73rem; color: var(--muted); margin-top: 3px; }
+    .remark-card { margin-top: 14px; padding: 13px 15px; background: #fff9e9; border: 1px solid #f4e3b2; border-radius: 12px; font-size: .79rem; line-height: 1.55; color: #805819; overflow-wrap: anywhere; }
+    .remark-title { font-weight: 800; margin-bottom: 4px; }
+    .modal-footer { flex: 0 0 auto; padding: 13px 22px; background: #f8fafd; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .modal-actions { display: flex; gap: 8px; }
+    .btn-modal-action, .btn-secondary { border-radius: 9px; border: 1px solid #dbe4f0; background: #fff; font-weight: 750; font-size: .75rem; cursor: pointer; color: #334764; transition: background .2s, border-color .2s; }
+    .btn-modal-action { padding: 8px 12px; }
+    .btn-secondary { padding: 9px 16px; font-size: .8rem; }
+    .btn-modal-action:hover, .btn-secondary:hover { background: #edf3fb; border-color: #c8d6e9; }
+    .no-export { display: none !important; }
+    .dashboard-content { width: 100%; min-width: 0; }
+    .dashboard-content .material-card,
+    .dashboard-content .stat-card,
+    .dashboard-content header {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .pdf-exporting { background: #f3f6fb !important; }
+    .load-error { grid-column: 1 / -1; border-radius: 14px; background: #fff1f1; border: 1px solid #f3caca; color: #a52e35; padding: 18px; line-height: 1.5; }
+
+    @media (max-width: 1050px) { .materials-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 680px) {
+      body { padding: 14px 10px 32px; }
+      header { padding: 20px 17px 22px; border-radius: 19px; }
+      .header-topbar { align-items: flex-start; flex-direction: column; gap: 12px; padding-bottom: 16px; margin-bottom: 19px; }
+      .brand-logo { font-size: .65rem; letter-spacing: .065em; }
+      .status-badge { font-size: .65rem; }
+      .header-main { flex-direction: column; align-items: stretch; gap: 18px; }
+      h1 { font-size: 1.8rem; }
+      p.subtitle { font-size: .84rem; }
+      .action-buttons { width: 100%; }
+      .btn-export { flex: 1; padding: 10px 9px; font-size: .75rem; }
+      .stats-grid { gap: 10px; margin-bottom: 26px; }
+      .stat-card { min-height: 128px; padding: 16px; border-radius: 15px; }
+      .stat-card .val { font-size: 1.65rem; }
+      .stat-card .lbl { font-size: .66rem; line-height: 1.45; }
+      .stat-top { margin-bottom: 13px; }
+      .stat-caption { font-size: .55rem; }
+      .section-heading { align-items: flex-start; }
+      .section-heading h2 { font-size: 1.2rem; }
+      .section-heading p { font-size: .78rem; }
+      .results-pill { font-size: .67rem; padding: 7px 9px; }
+      .controls { gap: 9px; margin-bottom: 16px; }
+      .search-box, .filter-box { min-width: 100%; }
+      .materials-grid { grid-template-columns: 1fr; gap: 12px; }
+      .material-card { min-height: 176px; padding: 18px; }
+      .modal-overlay { padding: 10px; }
+      .modal-card { max-height: 92vh; border-radius: 17px; }
+      .modal-header, .modal-body { padding-left: 16px; padding-right: 16px; }
+      .modal-footer { padding: 12px 16px; flex-direction: column-reverse; align-items: stretch; }
+      .modal-actions { width: 100%; }
+      .btn-modal-action { flex: 1; }
+      .btn-secondary { width: 100%; }
+      .detail-box { padding: 13px 12px; }
+      .detail-qty { font-size: .8rem; }
+    }
+    @media print {
+      body { max-width: none; padding: 0; background: #fff; }
+      header, .stat-card, .material-card { box-shadow: none; }
+      .controls, #exportControls, .modal-overlay { display: none !important; }
+      .materials-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+
+  <main id="dashboardContent" class="dashboard-content">
+  <header>
+    <div class="header-topbar">
+      <div class="brand-logo">
+        <span class="brand-icon">M</span>
+        <span id="projectNameText">BBM PIPELINE PROJECT CIKAMPEK - PLUMPANG</span>
+      </div>
+      <div class="status-badge">
+        <span class="status-icon">📅</span>
+        <span id="lastUpdateText">LAST UPDATED · LOADING...</span>
+      </div>
+    </div>
+
+    <div class="header-main">
+      <div>
+        <h1 id="reportTitleText">Material Stock Report</h1>
+        <p class="subtitle">Track material outgoing status and field distribution across project storage locations.</p>
+      </div>
+
+      <div class="action-buttons" id="exportControls">
+        <button class="btn-export" onclick="exportToImage()">
+          📸 Export Image
+        </button>
+        <button class="btn-export primary" onclick="exportToPDF()">
+          📄 Export PDF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Summary Statistics -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-top"><span class="stat-icon">01</span><span class="stat-caption">MATERIAL CATALOG</span></div>
+      <div class="val" id="totalItems">0</div>
+      <div class="lbl">Total Items Listed</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-top"><span class="stat-icon">02</span><span class="stat-caption">OUTGOING STATUS</span></div>
+      <div class="val" id="avgProgress">0%</div>
+      <div class="lbl">Average Outgoing Progress</div>
+    </div>
+  </div>
+
+  <div class="section-heading" id="inventoryHeading">
+    <div>
+      <div class="section-kicker">Tracking Overview</div>
+      <h2>Material Inventory</h2>
+      <p>Search, filter, and select a material card to view its stock yard breakdown.</p>
+    </div>
+    <div class="results-pill" id="resultCount">0 items</div>
+  </div>
+
+  <!-- Search & Filter Controls -->
+  <div class="controls" id="filterControls">
+    <div class="search-box">
+      <input type="text" id="searchInput" aria-label="Search materials" placeholder="Search by material name or specification...">
+    </div>
+    <div class="filter-box">
+      <select id="categoryFilter" aria-label="Filter by material category">
+        <option value="ALL">All Material Categories</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Cards Grid View -->
+  <div class="materials-grid" id="materialsGrid"></div>
+
+  </main>
+
+  <!-- Material detail modal -->
+  <div class="modal-overlay" id="detailModal">
+    <div class="modal-card" id="modalCardContainer">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title" id="modalItemTitle">Material Details</div>
+          <div class="modal-subtitle" id="modalItemSub">Stock yard breakdown</div>
+        </div>
+        <button class="btn-close" onclick="closeModal()" aria-label="Close details" title="Close">&times;</button>
+      </div>
+      <div class="modal-body" id="modalPrintArea">
+        <div id="modalContent"></div>
+      </div>
+      <div class="modal-footer">
+        <div class="modal-actions" id="modalExportControls">
+          <button class="btn-modal-action" onclick="exportModalToImage()">Image</button>
+          <button class="btn-modal-action" onclick="exportModalToPDF()">PDF</button>
+        </div>
+        <button class="btn-secondary" onclick="closeModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let materialsData = [];
+    let currentModalItem = null;
+
+    const getCategory = (name) => {
+      const n = name.toUpperCase();
+      if (n.includes('FJC') || n.includes('MELTSTICK')) return 'Field Joint Coating';
+      if (n.includes('EPOXY') || n.includes('WRAPPING') || n.includes('ROYSTON') || n.includes('MASTIC') || n.includes('PATCH')) return 'Coating Materials';
+      if (n.includes('SACP') || n.includes('TEST POINT')) return 'Cathodic Protection';
+      if (n.includes('CABLE') || n.includes('FO CABLE')) return 'Electrical & Cable';
+      if (n.includes('SPACER') || n.includes('END SEAL')) return 'Spacer & Seal';
+      if (n.includes('ELBOW') || n.includes('WELDOLET') || (n.includes('PIPE') && n.includes('2"'))) return 'Pipes & Fittings';
+      if (n.includes('ANCHOR')) return 'Anchor Bolt';
+      if (n.includes('HOT INDUCTION BEND') || n.includes('BEND')) return 'Hot Induction Bend';
+      if (n.includes('PIPE CASING')) return 'Pipe Casing';
+      if (n.includes('PIPE')) return 'Pipes';
+      if (n.includes('WIREMESH') || n.includes('EMBEDDED')) return 'Wiremesh & Plate';
+      if (n.includes('BESI BETON')) return 'Reinforcement Steel';
+      if (n.includes('U-DITCH')) return 'Precast Concrete';
+      if (n.includes('LBCV') || n.includes('COLUMN')) return 'Steel Structure';
+      return 'General Material';
+    };
+
+    const getProgressColorClass = (pct) => {
+      if (pct >= 90) return 'bg-green';
+      if (pct >= 50) return 'bg-blue';
+      if (pct >= 20) return 'bg-amber';
+      return 'bg-red';
+    };
+
+    const render = (data) => {
+      const grid = document.getElementById('materialsGrid');
+      grid.innerHTML = '';
+
+      let totalPctSum = 0;
+      let validProgressCount = 0;
+
+      data.forEach(item => {
+        const pctRaw = calculatePercentage(item.done, item.total);
+        const pct = pctRaw == null ? null : Number(pctRaw);
+        if (pct != null && Number.isFinite(pct)) {
+          totalPctSum += pct;
+          validProgressCount += 1;
+        }
+
+        const pctWidth = pct == null ? 0 : Math.min(Math.max(pct, 0), 100);
+        const pctLabel = pct == null ? 'N/A' : `${formatPercentage(pct)}%`;
+        const card = document.createElement('div');
+        card.className = `material-card ${item.hasDetail ? 'clickable' : ''}`;
+
+        if (item.hasDetail) {
+          card.onclick = () => openDetailModal(item);
+        }
+
+        const formattedDone = formatMetricNumber(item.done);
+        const formattedTotal = formatMetricNumber(item.total);
+        const qtyText = item.total == null
+          ? `${formattedDone} ${item.unit} · total unavailable`
+          : `${formattedDone} of ${formattedTotal} ${item.unit}`;
+        const subText = item.subUnit ? ` = ${item.subUnit}` : '';
+
+        card.innerHTML = `
+          <div>
+            <div class="card-top">
+              <span class="category-badge">${item.category}</span>
+              ${item.hasDetail ? '<span class="click-badge">View details &rarr;</span>' : ''}
+            </div>
+            <div class="item-title">${item.name}</div>
+            <div class="item-details">${qtyText}${subText}</div>
+          </div>
+          <div class="progress-container">
+            <div class="progress-header">
+              <span>Progress</span>
+              <span>${pctLabel}</span>
+            </div>
+            <div class="progress-bar">
+              <div class="progress-fill ${getProgressColorClass(pctWidth)}" style="width: ${pctWidth}%"></div>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      if (data.length === 0) {
+        grid.innerHTML = '<div class="empty-state"><strong>No matching materials found</strong>Try another search term or select a different category.</div>';
+      }
+
+      document.getElementById('totalItems').textContent = data.length.toLocaleString('en-US');
+      document.getElementById('avgProgress').textContent = validProgressCount > 0
+        ? `${formatPercentage(totalPctSum / validProgressCount)}%`
+        : 'N/A';
+      document.getElementById('resultCount').textContent = `${data.length.toLocaleString('en-US')} ${data.length === 1 ? 'item' : 'items'}`;
+    };
+
+    const populateCategoryFilter = () => {
+      const categoryFilter = document.getElementById('categoryFilter');
+      categoryFilter.innerHTML = '<option value="ALL">All Material Categories</option>';
+      const categories = [...new Set(materialsData.map(item => item.category))];
+      categories.forEach(cat => {
+        const option = document.createElement('option');
+        option.value = cat;
+        option.textContent = cat;
+        categoryFilter.appendChild(option);
+      });
+    };
+
+    const openDetailModal = (item) => {
+      currentModalItem = item;
+      const modal = document.getElementById('detailModal');
+
+      document.getElementById('modalItemTitle').textContent = `${item.category} - ${item.name}`;
+      document.getElementById('modalItemSub').textContent = `Total Progress: ${formatQuantityOf(item.done, item.total, item.unit)}${item.subUnit ? ' = ' + item.subUnit : ''}`;
+
+      renderModalMainContent(item);
+      modal.classList.add('active');
+    };
+
+
+    // Tidy-data values preserve missing cells as null. Never turn null into zero for display.
+    const formatMetricNumber = (value) => {
+      const number = parseOptionalNumber(value);
+      return number == null ? 'N/A' : number.toLocaleString('en-US', { maximumFractionDigits: 2 });
+    };
+    const formatQuantityOf = (value, total, unit) => {
+      const formattedValue = formatMetricNumber(value);
+      if (value == null) return `N/A ${unit || ''}`.trim();
+      return total == null
+        ? `${formattedValue} ${unit || ''} · total unavailable`.trim()
+        : `${formattedValue} of ${formatMetricNumber(total)} ${unit || ''}`.trim();
+    };
+    const formatLengthOf = (value, total) => {
+      if (value == null) return 'N/A m';
+      return total == null
+        ? `${formatMetricNumber(value)} m`
+        : `${formatMetricNumber(value)} of ${formatMetricNumber(total)} m`;
+    };
+    const parseOptionalNumber = (value) => {
+      if (value == null || String(value).trim() === '') return null;
+      if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+      const parsed = Number(String(value).replace(/,/g, '').trim());
+      return Number.isFinite(parsed) ? parsed : null;
+    };
+    // Keep the raw percentage for calculations. Format only when displaying it.
+    // This prevents the dashboard average from using already-rounded percentages.
+    const calculatePercentage = (value, total) => {
+      const numericValue = parseOptionalNumber(value);
+      const numericTotal = parseOptionalNumber(total);
+      if (numericValue == null || numericTotal == null || numericTotal <= 0) return null;
+      return (numericValue / numericTotal) * 100;
+    };
+
+    // Display percentages with one decimal place (e.g. 98.4%, 57.6%).
+    const formatPercentage = (value) => {
+      const numeric = Number(value);
+      return Number.isFinite(numeric) ? numeric.toFixed(1) : 'N/A';
+    };
+
+    // Render the main modal content from normalized tidy-data fields.
+    const renderModalMainContent = (item) => {
+      const modalContent = document.getElementById('modalContent');
+      let html = '';
+
+      if (item.breakdown && item.breakdown.length > 0) {
+        html += '<div class="detail-grid">';
+        item.breakdown.forEach((b, idx) => {
+          html += `
+            <div class="detail-box clickable-sub" onclick="openSubPipeDetail(${idx})">
+              <div>
+                <div class="detail-sy-title">${b.label}</div>
+                <div class="detail-sy-sub" style="color:var(--blue); font-weight:700;">Select to view SY1 &amp; SY2 details &rarr;</div>
+              </div>
+              <div class="detail-metrics">
+                <div class="detail-qty">${formatQuantityOf(b.done, b.total, b.unit || item.unit)}</div>
+                ${b.length ? `<div class="detail-length">${b.length}</div>` : ''}
+              </div>
+            </div>
+          `;
+        });
+        html += '</div>';
+      } else {
+        const sy1Pct = calculatePercentage(item.sy1Out, item.sy1TotalQty);
+        const sy2Pct = calculatePercentage(item.sy2Out, item.sy2TotalQty);
+
+        html = `
+          <div class="detail-grid">
+            <div class="detail-box">
+              <div>
+                <div class="detail-sy-title">Stock Yard 1 (SY1)</div>
+                <div class="detail-sy-sub">Outgoing share: ${sy1Pct == null ? 'N/A' : sy1Pct + '%'}</div>
+              </div>
+              <div class="detail-metrics">
+                <div class="detail-qty">${formatQuantityOf(item.sy1Out, item.sy1TotalQty, item.unit)}</div>
+                ${item.sy1LenRaw != null ? `<div class="detail-length">${formatLengthOf(item.sy1LenRaw, item.sy1TotalLenRaw)}</div>` : ''}
+              </div>
+            </div>
+
+            <div class="detail-box">
+              <div>
+                <div class="detail-sy-title">Stock Yard 2 (SY2)</div>
+                <div class="detail-sy-sub">Outgoing share: ${sy2Pct == null ? 'N/A' : sy2Pct + '%'}</div>
+              </div>
+              <div class="detail-metrics">
+                <div class="detail-qty">${formatQuantityOf(item.sy2Out, item.sy2TotalQty, item.unit)}</div>
+                ${item.sy2LenRaw != null ? `<div class="detail-length">${formatLengthOf(item.sy2LenRaw, item.sy2TotalLenRaw)}</div>` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (item.remark) {
+        html += `
+          <div class="remark-card">
+            <div class="remark-title">Remark</div>
+            <div>${item.remark}</div>
+          </div>
+        `;
+      }
+
+      modalContent.innerHTML = html;
+    };
+
+    // Render the selected pipe detail (3LPE, CWC, or Epoxy)
+    const openSubPipeDetail = (subIndex) => {
+      if (!currentModalItem || !currentModalItem.breakdown) return;
+      
+      const subItem = currentModalItem.breakdown[subIndex];
+      const modalContent = document.getElementById('modalContent');
+
+      const isHotBendGroup = currentModalItem.category === 'Hot Induction Bend';
+      const childTypeLabel = isHotBendGroup ? 'Hot Induction Bend' : 'Pipes';
+      const groupLabel = isHotBendGroup ? 'Hot Induction Bend' : 'Long Pipes';
+      document.getElementById('modalItemTitle').textContent = `${childTypeLabel} - ${subItem.label}`;
+      document.getElementById('modalItemSub').textContent = `Total Progress: ${formatQuantityOf(subItem.done, subItem.total, subItem.unit)}${subItem.length ? ' = ' + subItem.length : ''}`;
+
+      const sy1Pct = calculatePercentage(subItem.sy1Out, subItem.sy1TotalQty);
+      const sy2Pct = calculatePercentage(subItem.sy2Out, subItem.sy2TotalQty);
+
+      let html = `
+        <div style="margin-bottom: 12px;">
+          <button class="btn-modal-action" onclick="backToModalMain()">&larr; Back to ${groupLabel} list</button>
+        </div>
+        <div class="detail-grid">
+          <div class="detail-box">
+            <div>
+              <div class="detail-sy-title">Stock Yard 1 (SY1)</div>
+              <div class="detail-sy-sub">Outgoing share: ${sy1Pct == null ? 'N/A' : sy1Pct + '%'}</div>
+            </div>
+            <div class="detail-metrics">
+              <div class="detail-qty">${formatQuantityOf(subItem.sy1Out, subItem.sy1TotalQty, subItem.unit)}</div>
+              ${subItem.sy1LenRaw != null ? `<div class="detail-length">${formatLengthOf(subItem.sy1LenRaw, subItem.sy1TotalLenRaw)}</div>` : ''}
+            </div>
+          </div>
+
+          <div class="detail-box">
+            <div>
+              <div class="detail-sy-title">Stock Yard 2 (SY2)</div>
+              <div class="detail-sy-sub">Outgoing share: ${sy2Pct == null ? 'N/A' : sy2Pct + '%'}</div>
+            </div>
+            <div class="detail-metrics">
+              <div class="detail-qty">${formatQuantityOf(subItem.sy2Out, subItem.sy2TotalQty, subItem.unit)}</div>
+              ${subItem.sy2LenRaw != null ? `<div class="detail-length">${formatLengthOf(subItem.sy2LenRaw, subItem.sy2TotalLenRaw)}</div>` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+
+      if (subItem.remark) {
+        html += `
+          <div class="remark-card">
+            <div class="remark-title">Remark</div>
+            <div>${subItem.remark}</div>
+          </div>
+        `;
+      }
+
+      modalContent.innerHTML = html;
+    };
+
+    const backToModalMain = () => {
+      if (!currentModalItem) return;
+      document.getElementById('modalItemTitle').textContent = `${currentModalItem.category} - ${currentModalItem.name}`;
+      
+      document.getElementById('modalItemSub').textContent = `Total Progress: ${formatQuantityOf(currentModalItem.done, currentModalItem.total, currentModalItem.unit)}${currentModalItem.subUnit ? ' = ' + currentModalItem.subUnit : ''}`;
+      
+      renderModalMainContent(currentModalItem);
+    };
+
+    const closeModal = () => {
+      document.getElementById('detailModal').classList.remove('active');
+      currentModalItem = null;
+    };
+
+    const filterData = () => {
+      const searchVal = document.getElementById('searchInput').value.toLowerCase();
+      const catVal = document.getElementById('categoryFilter').value;
+
+      const filtered = materialsData.filter(item => {
+        const matchesSearch = item.name.toLowerCase().includes(searchVal) || item.category.toLowerCase().includes(searchVal);
+        const matchesCat = catVal === 'ALL' || item.category === catVal;
+        return matchesSearch && matchesCat;
+      });
+
+      render(filtered);
+    };
+
+    // Shared PDF exporter. Export only a dedicated content element instead of document.body,
+    // so hidden fixed-position overlays cannot interfere with html2canvas/html2pdf rendering.
+    const exportElementToPDF = async (element, filename, options = {}) => {
+      const hideSelectors = options.hideSelectors || [];
+      const hiddenState = [];
+      const temporaryStyles = [];
+      let exportStarted = false;
+
+      const setTemporaryStyle = (node, property, value) => {
+        if (!node) return;
+        temporaryStyles.push({ node, property, previous: node.style[property] });
+        node.style[property] = value;
+      };
+
+      try {
+        if (!element) throw new Error('The content area to export could not be found.');
+        if (typeof window.html2pdf !== 'function') {
+          throw new Error('The PDF library did not load. Check your internet connection, then reload the dashboard.');
+        }
+
+        // Hide controls only during capture, then restore exactly their prior state.
+        const toHide = new Set();
+        hideSelectors.forEach(selector => {
+          document.querySelectorAll(selector).forEach(node => toHide.add(node));
+        });
+        toHide.forEach(node => {
+          const wasHidden = node.classList.contains('no-export');
+          hiddenState.push({ node, wasHidden });
+          node.classList.add('no-export');
+        });
+
+        // Make sure the browser has finished layout and font rendering before capturing.
+        if (document.fonts && document.fonts.ready) {
+          try { await document.fonts.ready; } catch (_) { /* Continue with fallback fonts. */ }
+        }
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+        const captureWidth = Math.max(1100, Math.min(1400, element.scrollWidth || element.offsetWidth || 1100));
+        const opt = {
+          margin: options.margin || [8, 8, 10, 8],
+          filename,
+          image: { type: 'jpeg', quality: 0.98 },
+          html2canvas: {
+            scale: 1.7,
+            useCORS: true,
+            allowTaint: false,
+            backgroundColor: options.backgroundColor || '#f3f6fb',
+            logging: false,
+            scrollX: 0,
+            scrollY: 0,
+            windowWidth: captureWidth
+          },
+          jsPDF: {
+            unit: 'mm',
+            format: options.format || 'a4',
+            orientation: options.orientation || 'portrait',
+            compress: true
+          },
+          pagebreak: { mode: ['css', 'legacy'], avoid: ['.material-card', '.stat-card', '.detail-box'] }
+        };
+
+        exportStarted = true;
+        await window.html2pdf().set(opt).from(element).save();
+      } catch (error) {
+        console.error('PDF export failed:', error);
+        window.alert(`Unable to export PDF. ${error && error.message ? error.message : 'Please reload the dashboard and try again.'}`);
+      } finally {
+        hiddenState.forEach(({ node, wasHidden }) => {
+          if (!wasHidden) node.classList.remove('no-export');
+        });
+        temporaryStyles.reverse().forEach(({ node, property, previous }) => {
+          node.style[property] = previous;
+        });
+      }
+      return exportStarted;
+    };
+
+    // Export the open material detail. Inline styles ensure the modal remains visible in the
+    // html2pdf clone even when the ancestor .modal-overlay is not part of the captured element.
+    const exportModalToPDF = async () => {
+      const element = document.getElementById('modalCardContainer');
+      if (!element) return;
+
+      const modalBody = element.querySelector('.modal-body');
+      const modalFooter = element.querySelector('.modal-footer');
+      const closeButton = element.querySelector('.btn-close');
+
+      const hiddenState = [];
+      [modalFooter, closeButton].filter(Boolean).forEach(node => {
+        const wasHidden = node.classList.contains('no-export');
+        hiddenState.push({ node, wasHidden });
+        node.classList.add('no-export');
+      });
+
+      const savedStyles = [];
+      const setStyle = (node, property, value) => {
+        if (!node) return;
+        savedStyles.push({ node, property, previous: node.style[property] });
+        node.style[property] = value;
+      };
+      setStyle(element, 'opacity', '1');
+      setStyle(element, 'transform', 'none');
+      setStyle(element, 'maxHeight', 'none');
+      setStyle(element, 'height', 'auto');
+      setStyle(element, 'overflow', 'visible');
+      setStyle(modalBody, 'overflow', 'visible');
+      setStyle(modalBody, 'maxHeight', 'none');
+      setStyle(modalBody, 'height', 'auto');
+
+      const safeName = document.getElementById('modalItemTitle').textContent.replace(/[^a-zA-Z0-9_-]+/g, '_');
+      try {
+        await exportElementToPDF(element, `${safeName}_Detail.pdf`, {
+          format: 'a5', orientation: 'landscape', margin: [8, 8, 8, 8],
+          backgroundColor: '#ffffff'
+        });
+      } finally {
+        hiddenState.forEach(({ node, wasHidden }) => {
+          if (!wasHidden) node.classList.remove('no-export');
+        });
+        savedStyles.reverse().forEach(({ node, property, previous }) => {
+          node.style[property] = previous;
+        });
+      }
+    };
+
+    const exportModalToImage = () => {
+      const modalControls = document.getElementById('modalExportControls');
+      const element = document.getElementById('modalCardContainer');
+      const filename = `${document.getElementById('modalItemTitle').textContent.replace(/[^a-zA-Z0-9_-]+/g, '_')}_Detail.png`;
+      modalControls.classList.add('no-export');
+      const closeButton = element.querySelector('.btn-close');
+      const modalFooter = element.querySelector('.modal-footer');
+      if (closeButton) closeButton.classList.add('no-export');
+      if (modalFooter) modalFooter.classList.add('no-export');
+
+      html2canvas(element, { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 })
+        .then(canvas => {
+          const link = document.createElement('a');
+          link.download = filename;
+          link.href = canvas.toDataURL('image/png');
+          link.click();
+        })
+        .catch(error => {
+          console.error('Image export failed:', error);
+          window.alert('Unable to export the detail image. Please try again.');
+        })
+        .finally(() => {
+          modalControls.classList.remove('no-export');
+          if (closeButton) closeButton.classList.remove('no-export');
+          if (modalFooter) modalFooter.classList.remove('no-export');
+        });
+    };
+
+    // Export the dashboard content only (not document.body or the hidden detail modal).
+    const exportToPDF = async () => {
+      const element = document.getElementById('dashboardContent');
+      await exportElementToPDF(element, 'Material_Stock_Report.pdf', {
+        format: 'a4', orientation: 'portrait', margin: [8, 8, 10, 8],
+        hideSelectors: ['#exportControls', '#filterControls']
+      });
+    };
+
+    const exportToImage = () => {
+      const actions = document.getElementById('exportControls');
+      const filterControls = document.getElementById('filterControls');
+      const alreadyHidden = actions.classList.contains('no-export');
+      const filterAlreadyHidden = filterControls.classList.contains('no-export');
+      actions.classList.add('no-export');
+      filterControls.classList.add('no-export');
+      const element = document.getElementById('dashboardContent');
+
+      html2canvas(element, {
+        scale: 1.7, useCORS: true, backgroundColor: '#f3f6fb',
+        scrollX: 0, scrollY: 0, windowWidth: Math.max(1100, element.scrollWidth || 1100)
+      }).then(canvas => {
+        const link = document.createElement('a');
+        link.download = 'Material_Stock_Report.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      }).catch(error => {
+        console.error('Image export failed:', error);
+        window.alert('Unable to export the dashboard image. Please try again.');
+      }).finally(() => {
+        if (!alreadyHidden) actions.classList.remove('no-export');
+        if (!filterAlreadyHidden) filterControls.classList.remove('no-export');
+      });
+    };
+
+    /* =====================================================================
+       >>> PDF ALLOW-LIST EDIT GUIDE — SEARCH: EDIT ALLOW-LIST HERE <<<
+       This function controls WHICH items are shown, not their live values.
+       Qty, length, and progress continue to come from ./data.json.
+
+       To allow another variant of an existing item, update the matching
+       highlighted list/array below. To add a completely new category (e.g. Valves),
+       copy/customize the NEW CATEGORY TEMPLATE near `return null` and activate only
+       the approved items that should appear in the PDF list.
+
+       To add a NEW LBCV group, update BOTH LBCV group-number patterns marked
+       in this file: (1) `groupMatch` below, and (2) `steelGroupHeader` inside
+       parseAndLoadJSON. Then add that group's exact Column/Rafter/Girder/Gutter/Purlin numbers.
+       ===================================================================== */
+    // >>> EDIT ALLOW-LIST HERE: master item-matching rules start here <<<
+    // The PDF defines the visible item list only. Values are always read live from data.json.
+    const identifyAllowedMaterial = (rawName, steelGroup = '') => {
+      const name = String(rawName || '').trim();
+      const upper = name.toUpperCase();
+
+      // >>> EDIT ALLOW-LIST HERE: permitted LBCV group numbers <<<
+      const groupMatch = String(steelGroup || '').match(/\bLBCV\s*(2|6|7|12)\b/i);
+
+      // Long pipes (these are aggregated into one dashboard card with individual details).
+      if (/\bPIPE\b/i.test(upper) && /3LPE|CWC|EPOXY/i.test(upper) &&
+          !/CASING|ELBOW|BEND|WELDOLET/i.test(upper) &&
+          !/(?:22\s*[.,]\s*5|\b(?:25|30|45|60|80|90)\b)\s*°/i.test(upper)) {
+        const pipeType = /3LPE/i.test(upper) ? '3LPE' : (/CWC/i.test(upper) ? 'CWC' : 'Epoxy');
+        return { type: 'longPipe', category: 'Long Pipes', displayName: pipeType };
+      }
+
+      // Pipe casing and small-bore pipe/fitting items listed in the PDF.
+      if (/PIPE\s*CASING/i.test(upper))
+        return { category: 'Pipe Casing & Accessories', displayName: 'Pipe Casing' };
+      if (/PIPE\s*SA\s*\/\s*A106|API\s*[- ]?5L|SMLS\s*BE\s*6M/i.test(upper) && /X42|S40|STD/i.test(upper))
+        return { category: 'Pipes & Fittings', displayName: 'PIPE SA/A106-B/A53/API-5L-B/X42-PSL1 SMLS BE 6M S40/STD 2"' };
+      if (/90\s*D.*LR.*ELBOW|90D.*ELBOW/i.test(upper) && /A234|WPB/i.test(upper))
+        return { category: 'Pipes & Fittings', displayName: '90D LR ELBOW SA/A234 WPB-S BW-S40/STD 2"' };
+      if (/180\s*D.*LR.*ELBOW|180D.*ELBOW/i.test(upper) && /A234|WPB/i.test(upper))
+        return { category: 'Pipes & Fittings', displayName: '180D LR ELBOW SA/A234 WPB-S -B16.9 BW S40 2"' };
+      if (/WELDOLET/i.test(upper) && /A105N|MSS.?SP.?97/i.test(upper))
+        return { category: 'Pipes & Fittings', displayName: 'WELDOLET A105N MSS-SP-97 BW-S40 2"' };
+
+      // Coated hot induction bends: allow only the nine variants listed in the PDF.
+      if (/3LPE|EPOXY/i.test(upper)) {
+        const coating = /EPOXY/i.test(upper) ? 'Epoxy' : '3LPE';
+        let angle = null;
+        if (/22\s*[.,]\s*5|22\.5|225/i.test(upper)) angle = '22.5';
+        else {
+          for (const candidate of ['25', '45', '30', '60', '80', '90']) {
+            const re = new RegExp(`(^|[^0-9])${candidate}([^0-9]|$)`);
+            if (re.test(upper)) { angle = candidate; break; }
+          }
+        }
+        // >>> EDIT ALLOW-LIST HERE: permitted coated HIB coating/angle pairs <<<
+        const allowedBends = new Set(['3LPE|22.5', '3LPE|25', '3LPE|45', '3LPE|30', 'Epoxy|45', '3LPE|60', '3LPE|80', '3LPE|90', 'Epoxy|90']);
+        if (angle && allowedBends.has(`${coating}|${angle}`)) {
+          return {
+            type: 'hotBend',
+            category: 'Hot Induction Bend',
+            displayName: `${coating} ${angle}°`
+          };
+        }
+      }
+
+      // Field joint coating materials listed in the PDF.
+      if (/MELT\s*STICK|MELTSTICK/i.test(upper))
+        return { category: 'Field Joint Coating', displayName: 'Meltstick' };
+      if (/FJC|FIELD\s*JOINT|KOWRAP/i.test(upper)) {
+        if (/HDD|CSD/i.test(upper))
+          return { category: 'Field Joint Coating', displayName: 'FJC HDD' };
+        if (/OPEN\s*CUT/i.test(upper))
+          return { category: 'Field Joint Coating', displayName: 'FJC Open Cut' };
+      }
+
+      // Reinforcement steel: only D10, D13, D16 and D19.
+      if (/BESI\s*BETON|REINFORCEMENT\s*STEEL/i.test(upper)) {
+        // >>> EDIT ALLOW-LIST HERE: permitted reinforcement steel sizes <<<
+        for (const size of ['D10', 'D13', 'D16', 'D19']) {
+          if (new RegExp(`\\b${size}\\b`, 'i').test(upper.replace(/-/g, ' ')))
+            return { category: 'Reinforcement Steel Bar', displayName: `Besi Beton ${size}` };
+        }
+      }
+
+      if (/CASING\s*SPACER/i.test(upper))
+        return { category: 'Spacer and End Seal', displayName: 'Casing Spacer' };
+      if (/END\s*SEAL/i.test(upper))
+        return { category: 'Spacer and End Seal', displayName: 'End Seal' };
+
+      if (/FO\s*CABLE/i.test(upper))
+        return { category: 'Electrical & Cable', displayName: 'FO Cable SM.D D-LT 12/2T' };
+
+      if (/ANCHOR\s*BOLT/i.test(upper)) {
+        if (/3\s*\/\s*4|3\/4/.test(upper))
+          return { category: 'Anchor Bolt', displayName: 'Anchor Bolt 3/4"' };
+        // >>> EDIT ALLOW-LIST HERE: permitted anchor bolt specs <<<
+        for (const spec of [
+          ['M 12', /M\s*12\b/i, 'Anchor Bolt M 12, HDG 330'],
+          ['M 16', /M\s*16\b/i, 'Anchor Bolt M 16, HDG 400'],
+          ['M 22', /M\s*22\b/i, 'Anchor Bolt M 22, HDG 570'],
+          ['M 20', /M\s*20\b/i, 'Anchor Bolt M 20, HDG 480'],
+          ['M 24', /M\s*24\b/i, 'Anchor Bolt M 24, HDG 700'],
+          ['M 30', /M\s*30\b/i, 'Anchor Bolt M 30, HDG 820']
+        ]) {
+          if (spec[1].test(upper)) return { category: 'Anchor Bolt', displayName: spec[2] };
+        }
+      }
+
+      // >>> EDIT ALLOW-LIST HERE: permitted wiremesh sizes <<<
+      if (/WIREMESH/i.test(upper)) {
+        if (/UM\s*6\b/i.test(upper)) return { category: 'Wiremesh', displayName: 'Wiremesh UM 6' };
+        if (/UM\s*8\b/i.test(upper)) return { category: 'Wiremesh', displayName: 'Wiremesh UM 8' };
+      }
+      if (/EMBEDDED\s*PLATE/i.test(upper))
+        return { category: 'Embedded Plate', displayName: 'Embedded Plate' };
+      if (/COVER.*U\s*[- ]?DITCH/i.test(upper))
+        return { category: 'U-Ditch', displayName: 'Cover U-Ditch' };
+      if (/U\s*[- ]?DITCH/i.test(upper))
+        return { category: 'U-Ditch', displayName: 'U-Ditch' };
+
+      // >>> EDIT ALLOW-LIST HERE: STEEL STRUCTURE — Columns, Rafters, Girders, Gutter & Purlin <<<
+      // Allow only the exact LBCV components listed in the latest progress.pdf.
+      // Include the parent LBCV group in each display name because component IDs repeat.
+      if (groupMatch) {
+        const groupNo = groupMatch[1];
+
+        const columnMatch = upper.match(/\bCL\s*[- ]?\s*(\d{1,2})\b/i);
+        if (columnMatch) {
+          const clNo = Number(columnMatch[1]);
+          // Progress PDF: LBCV 2 & 7 = CL-1..6; LBCV 6 & 12 = CL-1..3.
+          const allowedColumns = (groupNo === '6' || groupNo === '12')
+            ? [1, 2, 3]
+            : [1, 2, 3, 4, 5, 6];
+          if (allowedColumns.includes(clNo)) {
+            return {
+              category: 'Steel Structure',
+              displayName: `LBCV ${groupNo} — Column CL-${clNo}`
+            };
+          }
+        }
+
+        const rafterMatch = upper.match(/\bRGY1\s*[- ]?\s*(\d{1,2})\b/i);
+        if (rafterMatch) {
+          const rafterNo = Number(rafterMatch[1]);
+          // Progress PDF: RGY1-1 through RGY1-10 are listed for LBCV 2 and 7.
+          const allowedRafters = {
+            '2': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+            '7': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+          };
+          if ((allowedRafters[groupNo] || []).includes(rafterNo)) {
+            return {
+              category: 'Steel Structure',
+              displayName: `LBCV ${groupNo} — Rafter RGY1-${rafterNo}`
+            };
+          }
+        }
+
+        const girderMatch = upper.match(/\bGX([12])\s*[- ]?\s*(\d{1,2})\b/i);
+        if (girderMatch) {
+          const girderSeries = `GX${girderMatch[1]}`;
+          const girderNo = Number(girderMatch[2]);
+          // Progress PDF: exact GX1/GX2 numbers allowed for each LBCV group.
+          const allowedGirders = {
+            '2':  { GX1: [1, 2, 3, 4, 5, 6] },
+            '6':  { GX2: [3] },
+            '7':  { GX1: [1, 2, 3, 4, 5, 6], GX2: [3, 4] },
+            '12': { GX1: [3], GX2: [3] }
+          };
+          if ((allowedGirders[groupNo]?.[girderSeries] || []).includes(girderNo)) {
+            return {
+              category: 'Steel Structure',
+              displayName: `LBCV ${groupNo} — Girder ${girderSeries}-${girderNo}`
+            };
+          }
+        }
+
+        const gutterMatch = upper.match(/\bGS1\s*[- ]?\s*(\d{1,2})\b/i);
+        if (gutterMatch) {
+          const gutterNo = Number(gutterMatch[1]);
+          // Progress PDF: only Gutter GS1-3 under LBCV 2.
+          if (groupNo === '2' && gutterNo === 3) {
+            return {
+              category: 'Steel Structure',
+              displayName: `LBCV ${groupNo} — Gutter GS1-${gutterNo}`
+            };
+          }
+        }
+
+        const purlinMatch = upper.match(/\bPR1\s*[- ]?\s*(\d{1,2})\b/i);
+        if (purlinMatch) {
+          const purlinNo = Number(purlinMatch[1]);
+          // Progress PDF: only Purlin PR1-2 under LBCV 12.
+          if (groupNo === '12' && purlinNo === 2) {
+            return {
+              category: 'Steel Structure',
+              displayName: `LBCV ${groupNo} — Purlin PR1-${purlinNo}`
+            };
+          }
+        }
+      }
+
+      // >>> EDIT ALLOW-LIST HERE: NEW CATEGORY TEMPLATE — VALVES (EXAMPLE ONLY) <<<
+      // This template is intentionally DISABLED. Do not activate it until Valve items
+      // are part of your approved/PDF list and you know how their names appear in data.json.
+      //
+      // HOW TO ADD A NEW CATEGORY:
+      // 1. Copy the example rule below OUTSIDE this comment block, just above `return null`.
+      // 2. Adjust the pattern to match the relevant Valve name/specification in data.json.
+      // 3. Add one rule per approved Valve item, and give each item a sufficiently unique displayName.
+      // 4. Keep the actual quantity/progress fields in data.json; this rule only controls visibility/name/category.
+      //
+      // Example, if the data.json item name contains a Ball Valve and size 2 inch:
+      /*
+      if (/\bBALL\s+VALVE\b/i.test(upper) && /\b2\s*(?:INCH|IN|")/i.test(upper)) {
+        return { category: 'Valves', displayName: 'Ball Valve 2"' };
+      }
+      */
+      // >>> END NEW CATEGORY TEMPLATE <<<
+
+      // >>> EDIT ALLOW-LIST HERE: add an ACTIVE new material-type matching rule above this line. <<<
+      return null;
+    };
+    // >>> EDIT ALLOW-LIST HERE: master item-matching rules end here <<<
+
+    // Tidy-data loader. The converter normally writes ./output/tidy_data.json.
+    // ./tidy_data.json is also supported when the file is copied beside index.html.
+    const loadTidyRecords = async () => {
+      const candidates = [
+        './output/tidy_data.json',
+        './material_excel_cleaner/output/tidy_data.json',
+        './tidy_data.json'
+      ];
+      const errors = [];
+      for (const path of candidates) {
+        try {
+          const response = await fetch(path, { cache: 'no-store' });
+          if (!response.ok) {
+            errors.push(`${path}: HTTP ${response.status}`);
+            continue;
+          }
+          const records = await response.json();
+          if (!Array.isArray(records)) throw new Error('JSON root must be an array of material records.');
+          return { records, path };
+        } catch (error) {
+          errors.push(`${path}: ${error.message}`);
+        }
+      }
+      throw new Error(`tidy_data.json tidak ditemukan atau tidak valid. ${errors.join(' | ')}`);
+    };
+
+    const loadRunSummary = async () => {
+      for (const path of ['./output/run_summary.json', './material_excel_cleaner/output/run_summary.json', './run_summary.json']) {
+        try {
+          const response = await fetch(path, { cache: 'no-store' });
+          if (!response.ok) continue;
+          return await response.json();
+        } catch (_) { /* run_summary is optional */ }
+      }
+      return null;
+    };
+
+    // If Excel's grand total is zero but SY1/SY2 totals show a positive quantity,
+    // avoid displaying a misleading "x of 0". Use a complete yard sum or mark it unknown.
+    const resolveGrandQuantity = (record, mainKey, sy1Key, sy2Key) => {
+      const mainValue = parseOptionalNumber(record[mainKey]);
+      const sy1Value = parseOptionalNumber(record[sy1Key]);
+      const sy2Value = parseOptionalNumber(record[sy2Key]);
+      const yardEvidence = (sy1Value != null && sy1Value > 0) || (sy2Value != null && sy2Value > 0);
+
+      if ((mainValue == null || mainValue === 0) && yardEvidence) {
+        if (sy1Value != null && sy2Value != null) return sy1Value + sy2Value;
+        return null;
+      }
+      return mainValue;
+    };
+
+    const sumIfComplete = (values) => {
+      if (!values.length || values.some(value => value == null)) return null;
+      return values.reduce((sum, value) => sum + value, 0);
+    };
+
+    const formatLengthLabel = (value) => value == null || value === 0
+      ? null
+      : `${formatMetricNumber(value)} m`;
+
+    const parseAndLoadJSON = async () => {
+      try {
+        const { records, path } = await loadTidyRecords();
+        const parsedList = [];
+        const pipeItems = [];
+        const hotBendItems = [];
+
+        records.forEach(record => {
+          if (!record || !record.material) return;
+
+          const sourceName = String(record.material).trim();
+          const steelGroup = record.steel_group || '';
+          const allowed = identifyAllowedMaterial(sourceName, steelGroup);
+          if (!allowed) return; // Keep the same PDF allow-list as the previous dashboard.
+
+          const section = String(record.section || '').toLowerCase();
+          const unit = record.unit || (section === 'outdoor' ? 'Jts' : 'Ea');
+          const totalQty = resolveGrandQuantity(record, 'grand_total_qty', 'sy1_total_qty', 'sy2_total_qty');
+          const doneQty = resolveGrandQuantity(record, 'outgoing_qty', 'sy1_outgoing_qty', 'sy2_outgoing_qty');
+          const doneLen = parseOptionalNumber(record.outgoing_length_m);
+
+          const commonYardData = {
+            sy1TotalQty: parseOptionalNumber(record.sy1_total_qty),
+            sy1TotalLenRaw: parseOptionalNumber(record.sy1_total_length_m),
+            sy1Out: parseOptionalNumber(record.sy1_outgoing_qty),
+            sy1LenRaw: parseOptionalNumber(record.sy1_outgoing_length_m),
+            sy2TotalQty: parseOptionalNumber(record.sy2_total_qty),
+            sy2TotalLenRaw: parseOptionalNumber(record.sy2_total_length_m),
+            sy2Out: parseOptionalNumber(record.sy2_outgoing_qty),
+            sy2LenRaw: parseOptionalNumber(record.sy2_outgoing_length_m),
+            remark: record.remark || ''
+          };
+
+          if (allowed.type === 'longPipe' || allowed.type === 'hotBend') {
+            if (section !== 'outdoor') return;
+            const targetItems = allowed.type === 'hotBend' ? hotBendItems : pipeItems;
+            targetItems.push({
+              name: allowed.displayName,
+              doneQty,
+              totalQty,
+              doneLen,
+              unit,
+              ...commonYardData
+            });
+            return;
+          }
+
+          parsedList.push({
+            category: allowed.category,
+            name: allowed.displayName,
+            unit,
+            done: doneQty,
+            total: totalQty,
+            doneLen,
+            subUnit: formatLengthLabel(doneLen),
+            hasDetail: true,
+            ...commonYardData
+          });
+        });
+
+        const buildBreakdown = (items) => items.map(item => ({
+          label: item.name,
+          done: item.doneQty,
+          total: item.totalQty,
+          unit: item.unit,
+          length: formatLengthLabel(item.doneLen),
+          sy1TotalQty: item.sy1TotalQty,
+          sy1TotalLenRaw: item.sy1TotalLenRaw,
+          sy1Out: item.sy1Out,
+          sy1LenRaw: item.sy1LenRaw,
+          sy2TotalQty: item.sy2TotalQty,
+          sy2TotalLenRaw: item.sy2TotalLenRaw,
+          sy2Out: item.sy2Out,
+          sy2LenRaw: item.sy2LenRaw,
+          doneLenRaw: item.doneLen,
+          remark: item.remark
+        }));
+
+        const buildAggregateCard = (items, category, title) => {
+          if (!items.length) return null;
+          const done = sumIfComplete(items.map(item => item.doneQty));
+          const total = sumIfComplete(items.map(item => item.totalQty));
+          const doneLen = items.every(item => item.doneLen != null)
+            ? items.reduce((sum, item) => sum + item.doneLen, 0)
+            : null;
+          return {
+            category,
+            name: title,
+            done,
+            total,
+            unit: items[0]?.unit || 'Jts',
+            subUnit: formatLengthLabel(doneLen),
+            hasDetail: true,
+            breakdown: buildBreakdown(items)
+          };
+        };
+
+        const longPipeCard = buildAggregateCard(pipeItems, 'Long Pipes', 'Long Pipes (3LPE, CWC & Epoxy)');
+        const hotBendCard = buildAggregateCard(hotBendItems, 'Hot Induction Bend', 'Hot Induction Bend, Coated');
+
+        if (longPipeCard) parsedList.unshift(longPipeCard);
+        if (hotBendCard) {
+          const longPipeIndex = parsedList.findIndex(item => item.category === 'Long Pipes');
+          parsedList.splice(longPipeIndex >= 0 ? longPipeIndex + 1 : 0, 0, hotBendCard);
+        }
+
+        materialsData = parsedList;
+        populateCategoryFilter();
+        render(materialsData);
+
+        const summary = await loadRunSummary();
+        if (summary?.generated_at) {
+          const generatedAt = new Date(summary.generated_at);
+          const updatedText = Number.isNaN(generatedAt.getTime())
+            ? summary.generated_at
+            : generatedAt.toLocaleString('en-GB', {
+                day: '2-digit', month: 'short', year: 'numeric',
+                hour: '2-digit', minute: '2-digit', hour12: false
+              });
+          document.getElementById('lastUpdateText').textContent = `LAST UPDATED · ${updatedText.toUpperCase()}`;
+        } else {
+          document.getElementById('lastUpdateText').textContent = 'LAST UPDATED · TIDY DATA';
+        }
+        console.info(`Loaded ${records.length} tidy records from ${path}; ${parsedList.length} dashboard items shown.`);
+      } catch (error) {
+        console.error('Unable to read tidy_data.json:', error);
+        document.getElementById('materialsGrid').innerHTML = `<div class="load-error"><strong>Unable to load tidy material data.</strong><br>Make sure <code>output/tidy_data.json</code>, <code>material_excel_cleaner/output/tidy_data.json</code>, or <code>tidy_data.json</code> is available relative to this page, then open it through a local web server. Details: ${error.message}</div>`;
+        document.getElementById('lastUpdateText').textContent = 'LAST UPDATED · DATA NOT LOADED';
+      }
+    };
+
+
+    document.getElementById('detailModal').addEventListener('click', (e) => {
+      if (e.target === document.getElementById('detailModal')) closeModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeModal();
+    });
+
+    document.getElementById('searchInput').addEventListener('input', filterData);
+    document.getElementById('categoryFilter').addEventListener('change', filterData);
+
+    parseAndLoadJSON();
+  </script>
+</body>
+</html>
