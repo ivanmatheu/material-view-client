@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Firestore Connection Test</title>
+  <style>
+    :root { color-scheme: light; font-family: Arial, sans-serif; }
+    body { margin: 0; padding: 28px 16px; background: #f4f6f8; color: #17202a; }
+    main { max-width: 760px; margin: 0 auto; background: #fff; padding: 24px; border: 1px solid #e1e5e9; border-radius: 14px; }
+    h1 { margin-top: 0; font-size: 24px; }
+    p { line-height: 1.5; color: #52606d; }
+    button { border: 0; border-radius: 8px; padding: 11px 16px; cursor: pointer; font-weight: 600; margin: 6px 6px 6px 0; }
+    #loginBtn, #testBtn { background: #1769e0; color: white; }
+    #logoutBtn { background: #e9edf2; color: #24313d; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .status { margin-top: 16px; padding: 12px; background: #f4f6f8; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .success { color: #137333; }
+    .error { color: #b3261e; }
+    dl { display: grid; grid-template-columns: 150px 1fr; gap: 8px 12px; overflow-wrap: anywhere; }
+    dt { color: #66727e; } dd { margin: 0; font-weight: 600; }
+    code { overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Firestore Connection Test</h1>
+  <p>This temporary page checks Google Authentication, the active dataset pointer, dataset metadata, and material records. It does not write or delete any Firestore data.</p>
+
+  <div>
+    <button id="loginBtn">Continue with Google</button>
+    <button id="testBtn" disabled>Test Firestore access</button>
+    <button id="logoutBtn" disabled>Sign out</button>
+  </div>
+
+  <div id="authStatus" class="status">Checking authentication...</div>
+  <h2>Active dataset</h2>
+  <dl>
+    <dt>Dataset ID</dt><dd id="datasetId">—</dd>
+    <dt>Generated at</dt><dd id="generatedAt">—</dd>
+    <dt>Expected records</dt><dd id="expectedCount">—</dd>
+    <dt>Records read</dt><dd id="recordsRead">—</dd>
+  </dl>
+  <div id="result" class="status">Sign in, then click “Test Firestore access”.</div>
+</main>
+
+<script type="module">
+  import { firebaseConfig } from "./firebase-config.js";
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+  import {
+    getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged
+  } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+  import {
+    getFirestore, doc, getDoc, collection, getDocs
+  } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+  const provider = new GoogleAuthProvider();
+
+  const loginBtn = document.getElementById("loginBtn");
+  const testBtn = document.getElementById("testBtn");
+  const logoutBtn = document.getElementById("logoutBtn");
+  const authStatus = document.getElementById("authStatus");
+  const result = document.getElementById("result");
+
+  let currentUser = null;
+
+  function showResult(message, type = "") {
+    result.className = "status " + type;
+    result.textContent = message;
+  }
+
+  loginBtn.addEventListener("click", async () => {
+    try {
+      authStatus.textContent = "Opening Google Sign-In...";
+      await signInWithPopup(auth, provider);
+    } catch (error) {
+      authStatus.textContent = `Sign-in failed: ${error.code || error.message}`;
+      authStatus.className = "status error";
+    }
+  });
+
+  logoutBtn.addEventListener("click", async () => {
+    await signOut(auth);
+    showResult("Signed out.");
+  });
+
+  testBtn.addEventListener("click", async () => {
+    if (!currentUser) {
+      showResult("Please sign in first.", "error");
+      return;
+    }
+
+    testBtn.disabled = true;
+    showResult("Checking appConfig/current...");
+
+    try {
+      // 1. Read active dataset pointer
+      const pointerRef = doc(db, "appConfig", "current");
+      const pointerSnap = await getDoc(pointerRef);
+
+      if (!pointerSnap.exists()) {
+        throw new Error("Document appConfig/current was not found.");
+      }
+
+      const pointer = pointerSnap.data();
+      const datasetId = pointer.dataset_id;
+
+      if (!datasetId) {
+        throw new Error("Field dataset_id is missing from appConfig/current.");
+      }
+
+      document.getElementById("datasetId").textContent = datasetId;
+      document.getElementById("generatedAt").textContent = pointer.generated_at ?? "—";
+      document.getElementById("expectedCount").textContent = pointer.material_count ?? "—";
+      showResult(`Pointer read successfully. Dataset: ${datasetId}\nChecking dataset metadata...`);
+
+      // 2. Read dataset metadata
+      const datasetRef = doc(db, "datasets", datasetId);
+      const datasetSnap = await getDoc(datasetRef);
+
+      if (!datasetSnap.exists()) {
+        throw new Error(`Dataset metadata datasets/${datasetId} was not found.`);
+      }
+
+      // 3. Read all material documents in this dataset
+      showResult("Dataset metadata read successfully.\nReading material documents...");
+      const materialsRef = collection(db, "datasets", datasetId, "materials");
+      const materialsSnap = await getDocs(materialsRef);
+      const actualCount = materialsSnap.size;
+      document.getElementById("recordsRead").textContent = actualCount;
+
+      const expectedCount = Number(pointer.material_count);
+      const countMatches = actualCount === expectedCount;
+
+      if (!countMatches) {
+        showResult(
+          `Firestore access succeeded, but record count does not match.\nExpected: ${expectedCount}\nRead: ${actualCount}\nPlease check the dataset contents.`,
+          "error"
+        );
+        return;
+      }
+
+      showResult(
+        `SUCCESS — Firestore access verified.\nSigned-in account: ${currentUser.email}\nDataset: ${datasetId}\nMaterial records: ${actualCount}/${expectedCount}\nRead access: OK\nWrite/delete operations: NOT performed.`,
+        "success"
+      );
+    } catch (error) {
+      showResult(
+        `Firestore test failed.\nError: ${error.code || error.name || "Error"}\nDetails: ${error.message}\n\nIf this says permission-denied, recheck the published Firestore Security Rules and confirm this Google account has the UID you authorized.`,
+        "error"
+      );
+    } finally {
+      testBtn.disabled = !currentUser;
+    }
+  });
+
+  onAuthStateChanged(auth, (user) => {
+    currentUser = user;
+    if (user) {
+      authStatus.className = "status success";
+      authStatus.textContent = `Signed in as ${user.email}\nFirebase UID: ${user.uid}`;
+      loginBtn.disabled = true;
+      testBtn.disabled = false;
+      logoutBtn.disabled = false;
+    } else {
+      authStatus.className = "status";
+      authStatus.textContent = "Not signed in.";
+      loginBtn.disabled = false;
+      testBtn.disabled = true;
+      logoutBtn.disabled = true;
+    }
+  });
+</script>
+</body>
+</html>
