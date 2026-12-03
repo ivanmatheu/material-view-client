@@ -51,7 +51,7 @@
   </main>
 
   <script type="module">
-    import { firebase_config } from "./firebase-config.js";
+    import { firebaseConfig } from "./firebase-config.js";
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
     import {
       getAuth,
@@ -64,11 +64,11 @@
 
     const firebaseConfig = {
       apiKey: firebase_config.apiKey,
-      authDomain: ffirebase_configg.authDomain,
-      projectId: ffirebase_configg.projectId,
-      storageBucket: ffirebase_configg.storageBucket,
-      messagingSenderId: ffirebase_configg.messagingSenderId,
-      appId: ffirebase_configg.appId
+      authDomain: firebase_config.authDomain,
+      projectId: firebase_config.projectId,
+      storageBucket: firebase_config.storageBucket,
+      messagingSenderId: firebase_config.messagingSenderId,
+      appId: firebase_config.appId
     };
 
     const statusEl = document.getElementById("status");
